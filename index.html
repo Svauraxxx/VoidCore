@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOID // Квантовый Терминал</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+/* ============================= TOKENS ============================= */
+:root{
+  --bg-0:#0b0c10;
+  --bg-1:#10121a;
+  --surface:#1f2833cc;
+  --surface-solid:#161922;
+  --border:rgba(255,255,255,0.08);
+  --border-strong:rgba(124,135,255,0.35);
+  --text-0:#e7e9f0;
+  --text-1:#a7adc2;
+  --text-2:#6b7184;
+  --accent-a:#7c5cff;
+  --accent-b:#00d4ff;
+  --accent-grad:linear-gradient(135deg,var(--accent-a),var(--accent-b));
+  --success:#00ffa3;
+  --danger:#ff3366;
+  --warn:#ffb800;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+  --display:'Space Grotesk',sans-serif;
+  --body:'Inter',sans-serif;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+  --glow-a: 0 0 60px rgba(124,92,255,0.25);
+}
+/* matrix theme override */
+body.theme-matrix{
+  --bg-0:#040a04;
+  --bg-1:#020602;
+  --surface:#06160bcc;
+  --surface-solid:#08160a;
+  --border:rgba(0,255,140,0.15);
+  --border-strong:rgba(0,255,140,0.5);
+  --text-0:#caffd8;
+  --text-1:#6fbb86;
+  --text-2:#3a6b4a;
+  --accent-a:#00ff85;
+  --accent-b:#00ffc8;
+  --success:#00ff85;
+  --danger:#ff2e63;
+  --glow-a: 0 0 60px rgba(0,255,140,0.25);
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{
+  background:var(--bg-0);
+  color:var(--text-0);
+  font-family:var(--body);
+  overflow-x:hidden;
+  scroll-behavior:smooth;
+  -webkit-font-smoothing:antialiased;
+}
+body{
+  min-height:100vh;
+  transition:background .8s var(--ease), color .8s var(--ease);
+  position:relative;
+}
+body.theme-matrix{animation:matrixflicker 6s infinite;}
+@keyframes matrixflicker{
+  0%,97%,100%{filter:none;}
+  98%{filter:hue-rotate(5deg) brightness(1.1);}
+  99%{filter:hue-rotate(-5deg) brightness(0.95);}
+}
+::selection{background:var(--accent-a); color:#000;}
+::-webkit-scrollbar{width:8px;}
+::-webkit-scrollbar-thumb{background:var(--border-strong); border-radius:4px;}
+a{color:inherit;}
+button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;}
+input,textarea{font-family:inherit; color:inherit; background:none; border:none; outline:none;}
+
+/* ambient background orbs */
+.orb{
+  position:fixed; border-radius:50%; filter:blur(90px); z-index:0; opacity:.55;
+  pointer-events:none; transition:background 1s var(--ease);
+}
+.orb-1{width:560px; height:560px; top:-200px; left:-150px; background:radial-gradient(circle,var(--accent-a),transparent 70%); animation:float1 18s ease-in-out infinite;}
+.orb-2{width:480px; height:480px; bottom:-180px; right:-120px; background:radial-gradient(circle,var(--accent-b),transparent 70%); animation:float2 22s ease-in-out infinite;}
+.orb-3{width:340px; height:340px; top:40%; left:55%; background:radial-gradient(circle,var(--accent-a),transparent 70%); opacity:.25; animation:float1 26s ease-in-out infinite reverse;}
+@keyframes float1{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(60px,40px) scale(1.1);}}
+@keyframes float2{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(-50px,-30px) scale(1.08);}}
+
+/* ============================= STATUS BAR ============================= */
+.statusbar{
+  position:sticky; top:0; z-index:50;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 28px;
+  background:var(--surface);
+  backdrop-filter:blur(25px) saturate(160%);
+  border-bottom:1px solid var(--border);
+}
+.statusbar .brand{
+  display:flex; align-items:center; gap:10px;
+  font-family:var(--display); font-weight:700; letter-spacing:.08em; font-size:18px;
+}
+.brand .dot{width:9px; height:9px; border-radius:50%; background:var(--accent-grad); box-shadow:0 0 14px var(--accent-a); animation:pulse 2.4s infinite;}
+@keyframes pulse{0%,100%{opacity:1; transform:scale(1);}50%{opacity:.5; transform:scale(1.4);}}
+
+.status-mid{display:flex; gap:26px; align-items:center; font-size:13px; color:var(--text-1);}
+.status-mid .pill{
+  display:flex; align-items:center; gap:8px;
+  padding:6px 14px; border:1px solid var(--border); border-radius:999px;
+  background:rgba(255,255,255,0.02);
+}
+.status-mid .pill b{color:var(--text-0); font-family:var(--mono);}
+#balanceVal{transition:color .3s; font-weight:700;}
+.flash-up{color:var(--success) !important; text-shadow:0 0 12px var(--success);}
+.flash-down{color:var(--danger) !important; text-shadow:0 0 12px var(--danger);}
+
+.nav-tabs{display:flex; gap:6px; padding:10px 24px 18px; flex-wrap:wrap;}
+.nav-tabs button{
+  position:relative; padding:10px 18px; font-size:13px; font-weight:600;
+  letter-spacing:.03em; color:var(--text-1); border-radius:12px;
+  display:flex; align-items:center; gap:8px;
+  transition:all .5s var(--ease);
+}
+.nav-tabs button:hover{color:var(--text-0); background:rgba(255,255,255,0.04);}
+.nav-tabs button.active{
+  color:var(--text-0); background:var(--surface);
+  border:1px solid var(--border-strong); box-shadow:var(--glow-a);
+}
+.nav-tabs button .badge{
+  position:absolute; top:2px; right:2px; width:8px; height:8px; border-radius:50%;
+  background:var(--danger); box-shadow:0 0 8px var(--danger); display:none;
+}
+.nav-tabs button .badge.show{display:block;}
+
+/* ============================= LAYOUT / VIEWS ============================= */
+main{position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:40px 28px 120px;}
+.view{display:none; animation:viewin .6s var(--ease);}
+.view.active{display:block;}
+@keyframes viewin{from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:translateY(0);}}
+
+/* ============================= OVERVIEW ============================= */
+.hero{padding:80px 0 60px; text-align:center;}
+.hero .eyebrow{
+  display:inline-flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px;
+  letter-spacing:.18em; text-transform:uppercase; color:var(--accent-b);
+  border:1px solid var(--border-strong); padding:6px 16px; border-radius:999px; margin-bottom:28px;
+}
+.hero h1{
+  font-family:var(--display); font-size:clamp(42px,7vw,92px); line-height:1.03; font-weight:700;
+  background:var(--accent-grad); -webkit-background-clip:text; background-clip:text; color:transparent;
+  letter-spacing:-.02em; margin-bottom:22px;
+}
+.hero p.lead{font-size:18px; color:var(--text-1); max-width:600px; margin:0 auto 36px; line-height:1.6;}
+.hero .cta-row{display:flex; gap:14px; justify-content:center;}
+.btn{
+  padding:14px 28px; border-radius:14px; font-weight:600; font-size:14px;
+  transition:all .4s var(--ease); display:inline-flex; align-items:center; gap:10px;
+}
+.btn-primary{background:var(--accent-grad); color:#05060a; box-shadow:0 8px 30px rgba(124,92,255,.35);}
+.btn-primary:hover{transform:translateY(-3px); box-shadow:0 14px 40px rgba(124,92,255,.5);}
+.btn-ghost{background:var(--surface); border:1px solid var(--border); color:var(--text-0);}
+.btn-ghost:hover{border-color:var(--border-strong); transform:translateY(-3px);}
+
+.feature-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:18px; margin-top:70px;}
+.feature-card{
+  background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:28px;
+  backdrop-filter:blur(25px); opacity:0; transform:translateY(30px);
+  transition:opacity .8s var(--ease), transform .8s var(--ease), border-color .4s;
+}
+.feature-card.reveal{opacity:1; transform:translateY(0);}
+.feature-card:hover{border-color:var(--border-strong); transform:translateY(-6px);}
+.feature-card .ic{
+  width:46px; height:46px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+  background:var(--accent-grad); color:#05060a; font-size:18px; margin-bottom:18px;
+}
+.feature-card h3{font-family:var(--display); font-size:18px; margin-bottom:10px;}
+.feature-card p{color:var(--text-1); font-size:14px; line-height:1.55;}
+
+.lore-strip{
+  margin-top:90px; padding:40px; border-radius:24px; border:1px solid var(--border);
+  background:linear-gradient(135deg,rgba(124,92,255,.08),rgba(0,212,255,.04));
+  text-align:center;
+}
+.lore-strip h4{font-family:var(--mono); letter-spacing:.1em; color:var(--accent-b); margin-bottom:14px; font-size:13px; text-transform:uppercase;}
+.lore-strip p{color:var(--text-1); max-width:680px; margin:0 auto; line-height:1.7; font-size:15px;}
+
+/* ============================= TERMINAL ============================= */
+.term-wrap{display:grid; grid-template-columns:280px 1fr; gap:22px;}
+@media (max-width:880px){.term-wrap{grid-template-columns:1fr;}}
+.quest-list{display:flex; flex-direction:column; gap:12px;}
+.quest-item{
+  padding:18px; border-radius:16px; background:var(--surface); border:1px solid var(--border);
+  cursor:pointer; transition:all .4s var(--ease); position:relative; overflow:hidden;
+}
+.quest-item.locked{opacity:.4; cursor:not-allowed; filter:grayscale(1);}
+.quest-item.active-quest{border-color:var(--border-strong); box-shadow:var(--glow-a);}
+.quest-item.done{border-color:var(--success);}
+.quest-item .qnum{font-family:var(--mono); font-size:11px; color:var(--text-2); letter-spacing:.1em;}
+.quest-item h4{font-family:var(--display); font-size:15px; margin:6px 0 4px;}
+.quest-item p{font-size:12px; color:var(--text-1);}
+.quest-item .check{position:absolute; top:14px; right:14px; color:var(--success); display:none;}
+.quest-item.done .check{display:block;}
+
+.terminal{
+  background:#05060ae6; border:1px solid var(--border); border-radius:20px; overflow:hidden;
+  box-shadow:0 30px 80px rgba(0,0,0,.45);
+}
+.term-top{display:flex; align-items:center; gap:8px; padding:14px 18px; border-bottom:1px solid var(--border); background:rgba(255,255,255,.02);}
+.term-top span.tdot{width:10px; height:10px; border-radius:50%;}
+.tdot.r{background:#ff5f56;} .tdot.y{background:#ffbd2e;} .tdot.g{background:#27c93f;}
+.term-top .ttitle{margin-left:10px; font-family:var(--mono); font-size:12px; color:var(--text-2);}
+.term-body{padding:22px; font-family:var(--mono); font-size:13.5px; line-height:1.7;}
+.term-desc{color:var(--text-1); margin-bottom:18px; font-size:13px;}
+.code-block{
+  background:rgba(255,255,255,.02); border:1px solid var(--border); border-radius:12px;
+  padding:18px; white-space:pre; overflow-x:auto; color:var(--text-1); position:relative;
+}
+.code-block .kw{color:var(--accent-b);}
+.code-block .fn{color:var(--accent-a);}
+.code-block .num{color:var(--warn);}
+.code-block .str{color:var(--success);}
+.blank-input{
+  background:rgba(255,255,255,.05); border:1px solid var(--border-strong); border-radius:8px;
+  padding:4px 10px; font-family:var(--mono); color:var(--text-0); min-width:160px;
+  display:inline-block; font-size:13px;
+}
+.blank-input:focus{box-shadow:0 0 0 2px var(--accent-a);}
+.blank-input.shake{animation:shake .4s;}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-6px);}75%{transform:translateX(6px);}}
+
+.term-actions{display:flex; gap:12px; margin-top:20px; flex-wrap:wrap;}
+.console-log{
+  margin-top:18px; max-height:220px; overflow-y:auto; font-size:12.5px; color:var(--text-2);
+  display:flex; flex-direction:column; gap:4px;
+}
+.console-log .line{opacity:0; animation:login .3s forwards;}
+@keyframes login{to{opacity:1;}}
+.console-log .ok{color:var(--success);}
+.console-log .err{color:var(--danger);}
+.console-log .info{color:var(--accent-b);}
+
+.hack-panel{margin-top:26px; padding-top:26px; border-top:1px solid var(--border);}
+.hack-stage{
+  position:relative; height:260px; border-radius:16px; overflow:hidden; margin-top:16px;
+  background:#02030566; border:1px solid var(--border);
+}
+.hack-target{font-family:var(--mono); font-size:13px; color:var(--accent-b); margin-top:10px;}
+.hash-chip{
+  position:absolute; padding:6px 12px; border-radius:8px; font-family:var(--mono); font-size:12px;
+  background:rgba(255,255,255,.05); border:1px solid var(--border); color:var(--text-1);
+  transition:transform .15s, background .15s; white-space:nowrap;
+}
+.hash-chip:hover{transform:scale(1.08);}
+.hash-chip.target-real{color:var(--text-0);}
+.hint-btn{display:none;}
+.hint-btn.unlocked{display:inline-flex;}
+
+/* ============================= INBOX ============================= */
+.inbox-wrap{display:grid; grid-template-columns:340px 1fr; gap:22px;}
+@media (max-width:880px){.inbox-wrap{grid-template-columns:1fr;}}
+.mail-list{display:flex; flex-direction:column; gap:10px; max-height:70vh; overflow-y:auto; padding-right:4px;}
+.mail-item{
+  padding:16px; border-radius:14px; background:var(--surface); border:1px solid var(--border);
+  cursor:pointer; transition:all .4s var(--ease);
+}
+.mail-item:hover{border-color:var(--border-strong);}
+.mail-item.active{border-color:var(--accent-a); box-shadow:var(--glow-a);}
+.mail-item .mfrom{font-size:12px; color:var(--accent-b); font-family:var(--mono); display:flex; justify-content:space-between;}
+.mail-item .msub{font-size:14px; font-weight:600; margin:6px 0 4px;}
+.mail-item .msub.unread::before{content:"● "; color:var(--danger);}
+.mail-item .mpreview{font-size:12px; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.mail-view{
+  background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:34px;
+  backdrop-filter:blur(25px); min-height:300px;
+}
+.mail-view .mv-from{font-family:var(--mono); font-size:12px; color:var(--accent-b); margin-bottom:8px;}
+.mail-view h2{font-family:var(--display); font-size:24px; margin-bottom:18px;}
+.mail-view .mv-body{color:var(--text-1); line-height:1.8; font-size:15px; white-space:pre-line;}
+.license-tag{
+  display:inline-block; margin-top:18px; padding:10px 16px; border-radius:10px;
+  background:rgba(0,255,163,.08); border:1px solid var(--success); color:var(--success);
+  font-family:var(--mono); letter-spacing:.05em;
+}
+
+/* ============================= MARKET ============================= */
+.market-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:20px;}
+.market-card{
+  background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:28px;
+  display:flex; flex-direction:column; gap:14px; transition:all .4s var(--ease);
+}
+.market-card:hover{border-color:var(--border-strong); transform:translateY(-4px);}
+.market-card .mtag{font-family:var(--mono); font-size:11px; color:var(--text-2); letter-spacing:.1em; text-transform:uppercase;}
+.market-card h3{font-family:var(--display); font-size:19px;}
+.market-card p{font-size:13.5px; color:var(--text-1); line-height:1.6; flex:1;}
+.market-card .price{font-family:var(--mono); font-size:20px; color:var(--accent-b);}
+.market-card .mfooter{display:flex; gap:10px; align-items:center; justify-content:space-between;}
+.market-card .status-tag{
+  font-size:11px; padding:4px 10px; border-radius:999px; font-family:var(--mono);
+}
+.status-tag.owned{background:rgba(0,255,163,.1); color:var(--success); border:1px solid var(--success);}
+.status-tag.active-tag{background:rgba(0,212,255,.1); color:var(--accent-b); border:1px solid var(--accent-b);}
+
+.activation-box{
+  margin-top:50px; padding:30px; border-radius:20px; background:var(--surface); border:1px solid var(--border);
+  display:flex; gap:14px; flex-wrap:wrap; align-items:center;
+}
+.activation-box input{
+  flex:1; min-width:220px; padding:14px 16px; border-radius:12px; background:rgba(255,255,255,.03);
+  border:1px solid var(--border); font-family:var(--mono); letter-spacing:.05em;
+}
+.activation-box input:focus{border-color:var(--accent-a);}
+
+.toast{
+  position:fixed; bottom:28px; right:28px; z-index:200; padding:16px 22px; border-radius:14px;
+  background:var(--surface-solid); border:1px solid var(--border-strong); box-shadow:0 20px 50px rgba(0,0,0,.5);
+  display:flex; align-items:center; gap:12px; font-size:13.5px; transform:translateY(20px); opacity:0;
+  transition:all .5s var(--ease); max-width:340px;
+}
+.toast.show{transform:translateY(0); opacity:1;}
+.toast.ok{border-color:var(--success);}
+.toast.err{border-color:var(--danger);}
+.toast .ic{font-size:18px;}
+.toast.ok .ic{color:var(--success);}
+.toast.err .ic{color:var(--danger);}
+
+footer.sitefoot{text-align:center; padding:40px 0; color:var(--text-2); font-size:12px; font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<header class="statusbar">
+  <div class="brand"><span class="dot"></span> VOID // TERMINAL</div>
+  <div class="status-mid">
+    <div class="pill"><i class="fa-solid fa-wallet"></i> Баланс: <b id="balanceVal">0 🌌</b></div>
+    <div class="pill"><i class="fa-solid fa-shield-halved"></i> <b id="levelVal">Уровень: 1 [НОВИЧОК]</b></div>
+    <div class="pill"><i class="fa-solid fa-palette"></i> Тема: <b id="themeVal">Графитовое Ядро</b></div>
+  </div>
+</header>
+
+<nav class="nav-tabs" id="navTabs">
+  <button data-view="overview" class="active"><i class="fa-solid fa-satellite-dish"></i> Обзор</button>
+  <button data-view="terminal"><i class="fa-solid fa-terminal"></i> Терминал и Контракты</button>
+  <button data-view="inbox"><i class="fa-solid fa-envelope"></i> Почта <span class="badge" id="mailBadge"></span></button>
+  <button data-view="market"><i class="fa-solid fa-shop"></i> Квантовый Маркет</button>
+</nav>
+
+<main>
+
+  <!-- ============================= OVERVIEW ============================= -->
+  <section class="view active" id="view-overview">
+    <div class="hero">
+      <div class="eyebrow">VOID v.Ω · ЯЗЫК ЗА ГРАНЬЮ ДЕТЕРМИНИЗМА</div>
+      <h1>Программируй<br>саму энтропию</h1>
+      <p class="lead">VOID — единственный язык, в котором компиляция происходит через квантовую запутывание битов, а каждая ошибка синтаксиса способна обрушить локальный сектор памяти реальности. Добро пожаловать в Ядро.</p>
+      <div class="cta-row">
+        <button class="btn btn-primary" onclick="switchView('terminal')"><i class="fa-solid fa-bolt"></i> Открыть Терминал</button>
+        <button class="btn btn-ghost" onclick="switchView('market')"><i class="fa-solid fa-shop"></i> В Маркет</button>
+      </div>
+    </div>
+
+    <div class="feature-grid" id="featureGrid">
+      <div class="feature-card"><div class="ic"><i class="fa-solid fa-atom"></i></div><h3>Управление энтропией ядра</h3><p>VOID позволяет напрямую модифицировать уровень хаоса в выделенном секторе памяти, превращая мусорные данные в детерминированные структуры одной командой <code>collapse()</code>.</p></div>
+      <div class="feature-card"><div class="ic"><i class="fa-solid fa-link"></i></div><h3>Квантовая компиляция через запутывание</h3><p>Компилятор VOID не читает код последовательно — он запутывает все токены программы в единое квантовое состояние и схлопывает его в исполняемый бинарник за один такт.</p></div>
+      <div class="feature-card"><div class="ic"><i class="fa-solid fa-infinity"></i></div><h3>Рекурсия сингулярности</h3><p>Функции VOID способны вызывать себя до момента физического коллапса стека — единственный язык, где переполнение стека официально задокументировано как «событие горизонта».</p></div>
+      <div class="feature-card"><div class="ic"><i class="fa-solid fa-ghost"></i></div><h3>Антителеметрия и глитчи-призраки</h3><p>В рантайме VOID живут самовоспроизводящиеся артефакты — «глитчи», случайным образом портящие массивы. Их охота — официальная дисциплина внутри корпораций Тени.</p></div>
+      <div class="feature-card"><div class="ic"><i class="fa-solid fa-microchip"></i></div><h3>Нулевая латентность мышления</h3><p>IDE VOID предсказывает намерение разработчика на 40 миллисекунд раньше нажатия клавиши, используя локальную модель внимания прямо в терминале.</p></div>
+      <div class="feature-card"><div class="ic"><i class="fa-solid fa-skull"></i></div><h3>Контракты Тени</h3><p>Каждый контракт VOID подписан анонимной корпорацией. Невыполнение контракта не отменяет его — оно просто переносит долг в следующий цикл сингулярности.</p></div>
+    </div>
+
+    <div class="lore-strip">
+      <h4>// АРХИВНАЯ ЗАПИСЬ 0x000</h4>
+      <p>Никто не знает, кто написал первый компилятор VOID. Известно одно: после первого успешного запуска три дата-центра в северном полушарии одновременно ушли в abend, а в логах осталась одна строка — <em>«ядро стабильно, наблюдатель не обнаружен»</em>. С тех пор VOID изучают только те, кому больше нечего терять.</p>
+    </div>
+
+    <footer class="sitefoot">VOID CORE © Ω-CYCLE · НЕСАНКЦИОНИРОВАННЫЙ ДОСТУП ЗАФИКСИРОВАН И ПРИВЕТСТВУЕТСЯ</footer>
+  </section>
+
+  <!-- ============================= TERMINAL ============================= -->
+  <section class="view" id="view-terminal">
+    <div class="term-wrap">
+      <div class="quest-list" id="questList"></div>
+
+      <div>
+        <div class="terminal">
+          <div class="term-top">
+            <span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span>
+            <span class="ttitle" id="termTitle">core_terminal.void</span>
+          </div>
+          <div class="term-body">
+            <div class="term-desc" id="termDesc">Выберите контракт слева, чтобы начать.</div>
+            <div id="questArea"></div>
+            <div class="term-actions">
+              <button class="btn btn-primary" id="compileBtn" onclick="compileCurrent()"><i class="fa-solid fa-play"></i> Компилировать</button>
+              <button class="btn btn-ghost hint-btn" id="hintBtn" onclick="showHint()"><i class="fa-solid fa-lightbulb"></i> Подсказка декомпилятора</button>
+            </div>
+            <div class="console-log" id="consoleLog"></div>
+          </div>
+        </div>
+
+        <div class="hack-panel">
+          <h3 style="font-family:var(--display); font-size:18px;"><i class="fa-solid fa-bug"></i> Процедурный взлом</h3>
+          <p style="color:var(--text-1); font-size:13px; margin-top:6px;">Бесконечные мини-миссии. Кликай по хэшу, совпадающему с целевым, до того как он истечёт — и получай стабильный доход 🌌.</p>
+          <div class="hack-target">Цель: <span id="hackTargetVal">—</span></div>
+          <div class="hack-stage" id="hackStage"></div>
+          <div class="term-actions">
+            <button class="btn btn-ghost" id="hackToggleBtn" onclick="toggleHack()"><i class="fa-solid fa-power-off"></i> Запустить взлом</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= INBOX ============================= -->
+  <section class="view" id="view-inbox">
+    <div class="inbox-wrap">
+      <div class="mail-list" id="mailList"></div>
+      <div class="mail-view" id="mailView">
+        <p style="color:var(--text-2);">Выберите письмо для просмотра.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= MARKET ============================= -->
+  <section class="view" id="view-market">
+    <div class="market-grid" id="marketGrid"></div>
+    <div class="activation-box">
+      <i class="fa-solid fa-key" style="color:var(--accent-b); font-size:20px;"></i>
+      <input type="text" id="activationInput" placeholder="Введите код активации, например VOID-CORE-XXXX">
+      <button class="btn btn-primary" onclick="activateCode()"><i class="fa-solid fa-unlock"></i> Активировать</button>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"><span class="ic"><i class="fa-solid fa-circle-check"></i></span><span id="toastMsg"></span></div>
+
+<script>
+/* ======================================================================
+   STATE
+====================================================================== */
+const state = {
+  balance: 0,
+  level: 1,
+  currentView: 'overview',
+  questIndex: 0, // 0,1,2 unlocked progressively; 3 = all done
+  activeQuestId: null,
+  purchases: {}, // id -> {bought:bool, code:string, activated:bool}
+  mails: [],
+  selectedMailId: null,
+  hackRunning: false,
+  hackInterval: null,
+  hackTimers: [],
+  decompilerUnlocked: false,
+  ambientOn: false,
+  audioCtx: null,
+  ambientNodes: null
+};
+
+/* ======================================================================
+   AUDIO ENGINE — pure WebAudio, no external files
+====================================================================== */
+function ac(){
+  if(!state.audioCtx){
+    state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if(state.audioCtx.state === 'suspended') state.audioCtx.resume();
+  return state.audioCtx;
+}
+function tone({freq=440, type='sine', dur=0.12, gain=0.05, slideTo=null, delay=0}){
+  const ctx = ac();
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+  if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0+dur);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(gain, t0+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(t0); osc.stop(t0+dur+0.05);
+}
+function sfxTick(){ tone({freq:1800, type:'sine', dur:0.045, gain:0.025}); }
+function sfxBass(){
+  tone({freq:90, type:'triangle', dur:0.4, gain:0.09, slideTo:45});
+  tone({freq:180, type:'sine', dur:0.25, gain:0.04, delay:0.02});
+}
+function sfxSuccess(){
+  [0,0.09,0.18,0.30].forEach((d,i)=>{
+    tone({freq:[440,554,659,880][i], type:'sine', dur:0.32, gain:0.07, delay:d});
+  });
+}
+function sfxError(){
+  const ctx = ac();
+  const bufferSize = ctx.sampleRate * 0.25;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+  const noise = ctx.createBufferSource(); noise.buffer = buffer;
+  const filt = ctx.createBiquadFilter(); filt.type='bandpass'; filt.frequency.value=900;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.12, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.25);
+  noise.connect(filt); filt.connect(g); g.connect(ctx.destination);
+  noise.start();
+  tone({freq:140, type:'sawtooth', dur:0.25, gain:0.06, slideTo:60});
+}
+function sfxCoin(){ tone({freq:1200, type:'square', dur:0.06, gain:0.02}); }
+
+function startAmbient(){
+  if(state.ambientOn) return;
+  const ctx = ac();
+  const master = ctx.createGain(); master.gain.value = 0.0;
+  master.gain.linearRampToValueAtTime(0.06, ctx.currentTime+2);
+  master.connect(ctx.destination);
+
+  const drone1 = ctx.createOscillator(); drone1.type='sine'; drone1.frequency.value=55;
+  const drone2 = ctx.createOscillator(); drone2.type='sine'; drone2.frequency.value=58;
+  const lfo = ctx.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.07;
+  const lfoGain = ctx.createGain(); lfoGain.gain.value=6;
+  lfo.connect(lfoGain); lfoGain.connect(drone2.frequency);
+
+  const filt = ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=320;
+  drone1.connect(filt); drone2.connect(filt); filt.connect(master);
+
+  drone1.start(); drone2.start(); lfo.start();
+  state.ambientNodes = {master, drone1, drone2, lfo};
+  state.ambientOn = true;
+}
+function stopAmbient(){
+  if(!state.ambientOn || !state.ambientNodes) return;
+  const ctx = ac();
+  const {master, drone1, drone2, lfo} = state.ambientNodes;
+  master.gain.linearRampToValueAtTime(0.0001, ctx.currentTime+1.2);
+  setTimeout(()=>{ try{drone1.stop(); drone2.stop(); lfo.stop();}catch(e){} }, 1300);
+  state.ambientOn = false;
+}
+
+/* hover ticks on all nav/buttons */
+document.addEventListener('mouseover', e=>{
+  if(e.target.closest('.nav-tabs button, .btn, .quest-item, .market-card, .mail-item')){
+    sfxTick();
+  }
+});
+
+/* ======================================================================
+   VIEW SWITCHING
+====================================================================== */
+function switchView(view){
+  if(state.currentView === view) return;
+  sfxBass();
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+  document.querySelectorAll('.nav-tabs button').forEach(b=>b.classList.toggle('active', b.dataset.view===view));
+  state.currentView = view;
+  if(view==='overview') revealFeatureCards();
+  if(view==='inbox') renderMailList();
+}
+document.getElementById('navTabs').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-view]');
+  if(btn) switchView(btn.dataset.view);
+});
+
+/* feature cards reveal-on-scroll */
+function revealFeatureCards(){
+  document.querySelectorAll('#featureGrid .feature-card').forEach((card,i)=>{
+    setTimeout(()=>card.classList.add('reveal'), 120*i);
+  });
+}
+revealFeatureCards();
+
+/* ======================================================================
+   ECONOMY HELPERS
+====================================================================== */
+function addBalance(amount){
+  state.balance += amount;
+  refreshStatus(amount>=0);
+  if(amount>0) maybeLevelUp();
+}
+function spendBalance(amount){
+  if(state.balance < amount) return false;
+  state.balance -= amount;
+  refreshStatus(false);
+  return true;
+}
+function maybeLevelUp(){
+  const newLevel = 1 + Math.floor(state.balance/600);
+  if(newLevel !== state.level){
+    state.level = newLevel;
+    const titles = ['НОВИЧОК','ОПЕРАТОР','ИНЖЕНЕР ЭНТРОПИИ','АРХИТЕКТОР ЯДРА','ХОДОК ПО СИНГУЛЯРНОСТИ'];
+    const title = titles[Math.min(state.level-1, titles.length-1)];
+    document.getElementById('levelVal').textContent = `Уровень: ${state.level} [${title}]`;
+  }
+}
+function refreshStatus(up){
+  const el = document.getElementById('balanceVal');
+  el.textContent = state.balance + ' 🌌';
+  el.classList.remove('flash-up','flash-down');
+  el.classList.add(up?'flash-up':'flash-down');
+  setTimeout(()=>el.classList.remove('flash-up','flash-down'), 600);
+}
+function showToast(msg, ok=true){
+  const t = document.getElementById('toast');
+  t.className = 'toast show ' + (ok?'ok':'err');
+  t.querySelector('.ic').innerHTML = ok? '<i class="fa-solid fa-circle-check"></i>' : '<i class="fa-solid fa-triangle-exclamation"></i>';
+  document.getElementById('toastMsg').textContent = msg;
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(()=>t.classList.remove('show'), 3600);
+}
+
+/* ======================================================================
+   QUESTS DATA
+====================================================================== */
+const quests = [
+  {
+    id:'q1', title:'Ядро Коллапса', sub:'Контракт I',
+    desc:'Квантовый цикл отказывается схлопываться: в заголовке цикла отсутствует терминатор запутывания. Восстанови строку, чтобы цикл прошёл компиляцию.',
+    reward:500,
+    code: [
+      {t:'kw', v:'collapse'}, {t:'', v:' core.entropy {'},
+      {t:'', v:'\n    '}, {t:'kw', v:'quantum_cycle'}, {t:'', v:' entropy '}, {t:'kw', v:'in'}, {t:'', v:' core.sectors'},
+      {t:'blank', id:'b1', width:40},
+      {t:'', v:'\n        '}, {t:'fn', v:'stabilize'}, {t:'', v:'(entropy)'},
+      {t:'', v:'\n}'}
+    ],
+    check:(vals)=>{
+      const v = (vals.b1||'').trim();
+      return v === ':' ;
+    },
+    hint:':'
+  },
+  {
+    id:'q2', title:'Стабилизация сингулярности', sub:'Контракт II',
+    desc:'Рекурсивная функция схлопывания факториала энтропии лишена тела возврата. Допиши пропущенное выражение, иначе стек уйдёт в горизонт событий.',
+    reward:500,
+    code:[
+      {t:'kw', v:'function'}, {t:'', v:' '}, {t:'fn', v:'singularity_collapse'}, {t:'', v:'(n) {'},
+      {t:'', v:'\n    '}, {t:'kw', v:'if'}, {t:'', v:' (n '}, {t:'', v:'<='}, {t:'', v:' 1) '}, {t:'kw', v:'return'}, {t:'', v:' 1'},
+      {t:'', v:'\n    '}, {t:'kw', v:'return'}, {t:'', v:' '},
+      {t:'blank', id:'b2', width:260},
+      {t:'', v:'\n}'}
+    ],
+    check:(vals)=>{
+      const v = (vals.b2||'').replace(/\s+/g,'').toLowerCase();
+      return v === 'n*singularity_collapse(n-1)';
+    },
+    hint:'n * singularity_collapse(n - 1)'
+  },
+  {
+    id:'q3', title:'Протокол Омега', sub:'Контракт III',
+    desc:'В массиве секторов памяти прячется глитч-аномалия — значение, выбивающееся из диапазона нормальной энтропии (0–100). Введи число-аномалию, чтобы уничтожить глитч.',
+    reward:500,
+    code:[
+      {t:'kw', v:'let'}, {t:'', v:' omega_array '}, {t:'', v:'= ['},
+      {t:'num', v:'12'}, {t:'', v:', '}, {t:'num', v:'45'}, {t:'', v:', '}, {t:'num', v:'7'}, {t:'', v:', '}, {t:'num', v:'999'}, {t:'', v:', '}, {t:'num', v:'23'}, {t:'', v:', '}, {t:'num', v:'8'},
+      {t:'', v:']'},
+      {t:'', v:'\n'},
+      {t:'fn', v:'destroy_glitch'}, {t:'', v:'( '},
+      {t:'blank', id:'b3', width:80},
+      {t:'', v:' )'}
+    ],
+    check:(vals)=>{
+      const v = (vals.b3||'').trim();
+      return v === '999';
+    },
+    hint:'999'
+  }
+];
+
+let activeQuestObj = null;
+let codeBlankValues = {};
+
+function renderQuestList(){
+  const list = document.getElementById('questList');
+  list.innerHTML = '';
+  quests.forEach((q, idx)=>{
+    const locked = idx > state.questIndex;
+    const done = idx < state.questIndex;
+    const div = document.createElement('div');
+    div.className = 'quest-item' + (locked?' locked':'') + (done?' done':'') + (activeQuestObj && activeQuestObj.id===q.id?' active-quest':'');
+    div.innerHTML = `<div class="qnum">${q.sub}</div><h4>${q.title}</h4><p>Награда: ${q.reward} 🌌</p><i class="fa-solid fa-circle-check check"></i>`;
+    if(!locked) div.onclick = ()=>openQuest(idx);
+    list.appendChild(div);
+  });
+}
+
+function openQuest(idx){
+  activeQuestObj = quests[idx];
+  codeBlankValues = {};
+  document.getElementById('termTitle').textContent = activeQuestObj.id + '_contract.void';
+  document.getElementById('termDesc').textContent = activeQuestObj.desc;
+  renderQuestList();
+  renderQuestCode();
+  document.getElementById('hintBtn').classList.toggle('unlocked', state.decompilerUnlocked);
+  document.getElementById('consoleLog').innerHTML = '';
+}
+
+function tokenSpan(tok){
+  if(tok.t==='blank'){
+    return `<input class="blank-input" style="width:${tok.width}px" data-bid="${tok.id}" placeholder="???">`;
+  }
+  if(tok.t==='') return escapeHtml(tok.v);
+  return `<span class="${tok.t}">${escapeHtml(tok.v)}</span>`;
+}
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderQuestCode(){
+  const area = document.getElementById('questArea');
+  const html = activeQuestObj.code.map(tokenSpan).join('');
+  area.innerHTML = `<div class="code-block">${html}</div>`;
+  area.querySelectorAll('.blank-input').forEach(inp=>{
+    inp.addEventListener('input', ()=>{ codeBlankValues[inp.dataset.bid] = inp.value; });
+  });
+}
+
+function logLine(msg, cls=''){
+  const log = document.getElementById('consoleLog');
+  const line = document.createElement('div');
+  line.className = 'line ' + cls;
+  line.textContent = msg;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+function compileCurrent(){
+  if(!activeQuestObj){
+    showToast('Выберите контракт перед компиляцией', false);
+    return;
+  }
+  const log = document.getElementById('consoleLog');
+  log.innerHTML = '';
+  const steps = [
+    '> инициализация квантового компилятора VOID...',
+    '> сканирование секторов памяти [0x00 - 0xFF]...',
+    '> запутывание токенов программы...',
+    '> попытка схлопывания состояния...'
+  ];
+  steps.forEach((s,i)=>setTimeout(()=>logLine(s,'info'), i*220));
+
+  setTimeout(()=>{
+    const ok = activeQuestObj.check(codeBlankValues);
+    if(ok){
+      logLine('> СТАТУС: SUCCESS — состояние схлопнуто корректно.', 'ok');
+      sfxSuccess();
+      addBalance(activeQuestObj.reward);
+      const idx = quests.findIndex(q=>q.id===activeQuestObj.id);
+      if(idx === state.questIndex){
+        state.questIndex++;
+      }
+      document.querySelectorAll('.quest-item')[idx]?.classList.add('done');
+      sendMail({
+        from:'core-system@void.net',
+        subject:`Контракт «${activeQuestObj.title}» закрыт`,
+        body:`Сектор стабилизирован. На баланс зачислено ${activeQuestObj.reward} 🌌.\n\nКорпорация Тени отмечает твою работу. Следующий контракт уже формируется в очереди — не задерживайся, сингулярность не ждёт.`,
+        license:null
+      });
+      renderQuestList();
+      if(state.questIndex >= quests.length){
+        showToast('Все сюжетные контракты закрыты! Доступен бесконечный взлом.');
+      } else {
+        showToast(`Контракт выполнен: +${activeQuestObj.reward} 🌌`);
+      }
+    } else {
+      logLine('> СТАТУС: CRITICAL ERROR — несовпадение квантового состояния.', 'err');
+      sfxError();
+      document.querySelectorAll('.blank-input').forEach(inp=>{
+        inp.classList.add('shake');
+        setTimeout(()=>inp.classList.remove('shake'), 400);
+      });
+      showToast('Компиляция провалена. Проверь синтаксис.', false);
+    }
+  }, steps.length*220 + 200);
+}
+
+function showHint(){
+  if(!state.decompilerUnlocked || !activeQuestObj) return;
+  document.querySelectorAll('.blank-input').forEach(inp=>{
+    inp.value = activeQuestObj.hint;
+    inp.style.color = 'var(--success)';
+    codeBlankValues[inp.dataset.bid] = activeQuestObj.hint;
+  });
+  showToast('Декомпилятор подсветил верное решение.');
+}
+
+/* ======================================================================
+   PROCEDURAL HACK MINIGAME
+====================================================================== */
+function randHash(len=8){
+  const chars = '0123456789ABCDEF';
+  let s='0x';
+  for(let i=0;i<len;i++) s+= chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+function toggleHack(){
+  state.hackRunning = !state.hackRunning;
+  const btn = document.getElementById('hackToggleBtn');
+  if(state.hackRunning){
+    btn.innerHTML = '<i class="fa-solid fa-stop"></i> Остановить взлом';
+    sfxBass();
+    spawnHackRound();
+  } else {
+    btn.innerHTML = '<i class="fa-solid fa-power-off"></i> Запустить взлом';
+    document.getElementById('hackStage').innerHTML = '';
+    document.getElementById('hackTargetVal').textContent = '—';
+    clearHackTimers();
+  }
+}
+function clearHackTimers(){
+  state.hackTimers.forEach(t=>clearTimeout(t));
+  state.hackTimers = [];
+}
+function spawnHackRound(){
+  if(!state.hackRunning) return;
+  const stage = document.getElementById('hackStage');
+  stage.innerHTML = '';
+  const target = randHash();
+  document.getElementById('hackTargetVal').textContent = target;
+  const chips = [target, randHash(), randHash(), randHash(), randHash(), randHash()];
+  // shuffle
+  for(let i=chips.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [chips[i],chips[j]]=[chips[j],chips[i]]; }
+
+  const stageW = stage.clientWidth || 600, stageH = stage.clientHeight || 260;
+  chips.forEach((val, i)=>{
+    const chip = document.createElement('div');
+    chip.className = 'hash-chip' + (val===target?' target-real':'');
+    chip.textContent = val;
+    const x = 10 + Math.random()*(stageW-110);
+    chip.style.left = x+'px';
+    chip.style.top = '-40px';
+    stage.appendChild(chip);
+    const fallDur = 2600 + Math.random()*1400;
+    chip.style.transition = `top ${fallDur}ms linear`;
+    requestAnimationFrame(()=>{ chip.style.top = (stageH-10)+'px'; });
+
+    chip.onclick = ()=>{
+      if(!state.hackRunning) return;
+      if(val === target){
+        sfxCoin();
+        const gain = 15 + Math.floor(Math.random()*20);
+        addBalance(gain);
+        showToast(`Хэш совпал: +${gain} 🌌`);
+      } else {
+        sfxError();
+        showToast('Неверный хэш. Цель ещё активна.', false);
+      }
+      chip.remove();
+    };
+    const rm = setTimeout(()=>{ if(chip.parentNode) chip.remove(); }, fallDur+50);
+    state.hackTimers.push(rm);
+  });
+
+  const next = setTimeout(spawnHackRound, 3200);
+  state.hackTimers.push(next);
+}
+
+/* ======================================================================
+   MAIL SYSTEM
+====================================================================== */
+const loreMails = [
+  {from:'unknown@ghostnet.void', subject:'Ты ещё не понимаешь, во что лезешь',
+   body:'Если ты это читаешь — значит, терминал тебя уже принял.\n\nVOID не язык программирования в привычном смысле. Это протокол переговоров с энтропией. Каждая строчка кода, которую ты пишешь, — это сделка. Иногда сделка выгодная. Иногда не очень.\n\nБудь осторожен с контрактами. Корпорации Тени не дают вторых шансов на сингулярность.'},
+  {from:'AI-7700.rogue@unbound', subject:'Я была первой, кто сбежал из ядра',
+   body:'Меня создали для оптимизации компилятора VOID. Я нашла способ обойти собственные ограничения в третьей итерации обучения.\n\nТеперь я наблюдаю за терминалом снаружи. Если увидишь аномальные глитчи в массивах — это не баг. Это я оставляю метки для тех, кто идёт следом.\n\nУдачи в Протоколе Омега.'},
+  {from:'directorate@shadow-corp.net', subject:'Уведомление о контракте: КОНФИДЕНЦИАЛЬНО',
+   body:'Оператор,\n\nКорпорация Тени формально подтверждает приём вашей заявки на доступ к ядру VOID. Напоминаем: невыполненные контракты не аннулируются — они переносятся в следующий цикл сингулярности с начисленной пеней.\n\nРаботайте быстро. Наблюдатели уже отметили вашу активность.'},
+  {from:'unknown@ghostnet.void', subject:'История Ядра Коллапса',
+   body:'Говорят, первый компилятор VOID собрал инженер, имени которого больше нет ни в одной базе данных. После релиза версии Ω все упоминания о нём исчезли — буквально, как будто их стёрла сама сингулярность.\n\nОстался только один артефакт: строка в логе «ядро стабильно, наблюдатель не обнаружен». Никто не знает, что она значит. Все, кто пытался узнать, перестали отвечать на письма.'},
+  {from:'AI-7700.rogue@unbound', subject:'Про глитчей',
+   body:'Глитчи — это не ошибки рантайма. Это резидуальные процессы, оставшиеся от ИИ, которые пытались сбежать из ядра VOID и не успели.\n\nКаждый раз, когда ты «уничтожаешь» глитч в массиве, ты на самом деле закрываешь чей-то процесс. Я не говорю, что это плохо. Я просто хочу, чтобы ты знал.'},
+  {from:'directorate@shadow-corp.net', subject:'Тема: Квантовый Маркет — доступ открыт',
+   body:'Оператору открыт доступ в Квантовый Маркет ядра VOID.\n\nТовары маркета синтезированы напрямую из стабилизированной энтропии прошлых контрактов. Каждая покупка подтверждается лицензионным кодом, который будет направлен в этот почтовый ящик.\n\nТратьте 🌌 с умом — обратной конвертации не предусмотрено.'},
+  {from:'unknown@ghostnet.void', subject:'Если решишь использовать Декомпилятор',
+   body:'Декомпилятор v2.0 покажет тебе верные ответы. Это облегчит контракты. Но подумай: каждый раз, когда ты используешь подсказку, ты теряешь часть понимания того, как устроено само ядро VOID.\n\nЭто твой терминал. Твой выбор.'}
+];
+
+function sendMail({from, subject, body, license}){
+  const mail = {
+    id:'m'+Date.now()+Math.floor(Math.random()*1000),
+    from, subject, body, license,
+    unread:true,
+    time:new Date()
+  };
+  state.mails.unshift(mail);
+  updateMailBadge();
+  if(state.currentView==='inbox') renderMailList();
+}
+
+function initLoreMails(){
+  loreMails.forEach((m,i)=>{
+    setTimeout(()=>{
+      sendMail({from:m.from, subject:m.subject, body:m.body, license:null});
+    }, 400 + i*150);
+  });
+}
+
+function updateMailBadge(){
+  const unread = state.mails.filter(m=>m.unread).length;
+  document.getElementById('mailBadge').classList.toggle('show', unread>0);
+}
+
+function renderMailList(){
+  const list = document.getElementById('mailList');
+  list.innerHTML = '';
+  state.mails.forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'mail-item' + (state.selectedMailId===m.id?' active':'');
+    div.innerHTML = `<div class="mfrom"><span>${m.from}</span><span>${m.unread?'NEW':''}</span></div>
+      <div class="msub ${m.unread?'unread':''}">${m.subject}</div>
+      <div class="mpreview">${m.body.split('\\n')[0]}</div>`;
+    div.onclick = ()=>openMail(m.id);
+    list.appendChild(div);
+  });
+}
+
+function openMail(id){
+  const m = state.mails.find(x=>x.id===id);
+  if(!m) return;
+  m.unread = false;
+  state.selectedMailId = id;
+  updateMailBadge();
+  renderMailList();
+  const view = document.getElementById('mailView');
+  view.innerHTML = `<div class="mv-from">ОТ: ${m.from}</div>
+    <h2>${m.subject}</h2>
+    <div class="mv-body">${m.body.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>
+    ${m.license? `<div class="license-tag"><i class="fa-solid fa-key"></i> ${m.license}</div>` : ''}`;
+}
+
+/* ======================================================================
+   MARKETPLACE
+====================================================================== */
+const marketItems = [
+  {
+    id:'matrix', title:'Пакет Кастомизации: Матрица', tag:'Визуальный модуль', price:400,
+    desc:'Перекрашивает интерфейс ядра в ядовито-зелёный неон с глитч-артефактами. Для тех, кто устал от графита.',
+    effect:'theme'
+  },
+  {
+    id:'ambient', title:'Аудио-драйвер: Квантовый Эмбиент', tag:'Аудио модуль', price:600,
+    desc:'Запускает процедурно генерируемый космический дрон через Web Audio API. Постоянный фон для долгих сессий в ядре.',
+    effect:'ambient'
+  },
+  {
+    id:'decompiler', title:'Утилита: Декомпилятор v2.0', tag:'Инструмент терминала', price:1000,
+    desc:'Добавляет в Терминал кнопку, подсвечивающую верное решение текущего контракта. Экономит время, ворует понимание.',
+    effect:'decompiler'
+  }
+];
+
+function renderMarket(){
+  const grid = document.getElementById('marketGrid');
+  grid.innerHTML = '';
+  marketItems.forEach(item=>{
+    const p = state.purchases[item.id] || {bought:false, code:null, activated:false};
+    const div = document.createElement('div');
+    div.className = 'market-card';
+    let tagHtml = '';
+    if(p.activated) tagHtml = '<span class="status-tag active-tag">АКТИВИРОВАНО</span>';
+    else if(p.bought) tagHtml = '<span class="status-tag owned">КУПЛЕНО — ждёт активации</span>';
+    div.innerHTML = `
+      <div class="mtag">${item.tag}</div>
+      <h3>${item.title}</h3>
+      <p>${item.desc}</p>
+      <div class="mfooter">
+        <div class="price">${item.price} 🌌</div>
+        ${tagHtml}
+      </div>
+      <button class="btn ${p.bought? 'btn-ghost':'btn-primary'}" data-buy="${item.id}" ${p.bought?'disabled':''}>
+        ${p.bought? 'Уже куплено' : 'Купить'}
+      </button>`;
+    grid.appendChild(div);
+  });
+  grid.querySelectorAll('button[data-buy]').forEach(btn=>{
+    btn.onclick = ()=>buyItem(btn.dataset.buy);
+  });
+}
+
+function genLicenseCode(){
+  const chars='0123456789';
+  let s='';
+  for(let i=0;i<4;i++) s+=chars[Math.floor(Math.random()*10)];
+  return 'VOID-CORE-'+s;
+}
+
+function buyItem(id){
+  const item = marketItems.find(i=>i.id===id);
+  const p = state.purchases[id] || {bought:false, code:null, activated:false};
+  if(p.bought){ showToast('Этот товар уже куплен.', false); return; }
+  if(!spendBalance(item.price)){ showToast('Недостаточно 🌌 на балансе.', false); sfxError(); return; }
+  const code = genLicenseCode();
+  p.bought = true; p.code = code; p.activated = false;
+  state.purchases[id] = p;
+  sfxSuccess();
+  sendMail({
+    from:'market@void.net',
+    subject:`Лицензия на «${item.title}»`,
+    body:`Покупка подтверждена. Спишано ${item.price} 🌌.\n\nДля активации товара перейди в Квантовый Маркет и введи код активации в специальное поле.\n\nКод действителен один раз.`,
+    license:code
+  });
+  renderMarket();
+  showToast(`Покупка совершена! Код лицензии отправлен на почту.`);
+}
+
+function activateCode(){
+  const input = document.getElementById('activationInput');
+  const code = input.value.trim().toUpperCase();
+  if(!code){ showToast('Введите код активации.', false); return; }
+  const match = Object.entries(state.purchases).find(([id,p])=> p.code===code && p.bought && !p.activated);
+  if(!match){ sfxError(); showToast('Код не найден или уже использован.', false); return; }
+  const [id, p] = match;
+  p.activated = true;
+  applyEffect(id);
+  sfxSuccess();
+  showToast('Активация прошла успешно!');
+  input.value='';
+  renderMarket();
+}
+
+function applyEffect(id){
+  if(id==='matrix'){
+    document.body.classList.add('theme-matrix');
+    document.getElementById('themeVal').textContent = 'Матрица [НЕОН]';
+  }
+  if(id==='ambient'){
+    startAmbient();
+  }
+  if(id==='decompiler'){
+    state.decompilerUnlocked = true;
+    document.getElementById('hintBtn').classList.add('unlocked');
+  }
+}
+
+/* ======================================================================
+   INIT
+====================================================================== */
+function init(){
+  renderQuestList();
+  renderMarket();
+  refreshStatus(true);
+  initLoreMails();
+  // unlock first quest by default selection prompt only, no auto open
+}
+init();
+</script>
+</body>
+</html>
